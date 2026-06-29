@@ -14,20 +14,56 @@ This study narrows down to the specific problem of auuthentication in completely
 
 \section{Problem Statement}
 
-State the specific problem or question addressed by the project. Keep the statement narrow and measurable.
+Modern offline authentication standards are fundamentally limited by their reliance on rigid synchronization variables. In time-based (TOTP) systems, physical hardware clocks on mobile devices naturally drift over time or lose power, causing fatal temporal misalignment with the server clock and resulting in total lockout of legitimate users. In counter-based (HOTP) systems, desynchronization between client and server counters can similarly cause lockout or require manual recovery.
+
+Furthermore, traditional symmetric OTP generators behave as passive calculators. If an end-user's device is physically or digitally compromised, a malicious actor can extract the pre-shared seed or harvest a buffer of valid, pre-generated codes. THis occurs because existing systems lack an automatic, client-side mechanism to securely destroy past states upon the generation of a new code.
+
+To bridge these structural gaps, this project addresses the core challenge of executing non-interactive, out-of-order varification. There is a critical lack of a mathematical model \emph{\textbf{capable of allowing a completely offline server to securely validate an arbitrary ``future'' code}} (e.g., verifying index 50 when its record is at index 40) \emph{\textbf{without performing expensive linear loops or storing intermediate states}}. Consequently, this study designs a stateless model that leverages aysmmetric math to verify sequence indices instantly, enforces a strict ``High-Water Mark'' constraint to burn bypased states, and implements a client-side cryptographic ratchet to ensure absolute forward secrecy.
+
+
+\section{Aim of the Study}
+
+The aim of the study is to design and analyze a mathematical model for an asymmetric, stateless crytographic sequence to facilitate secure offline one-time password generation and verification without a shared secret key or clock frequency.
 
 \section{Objectives}
 
+To acheive the stated aim, the following objectives will be pursued:
+
 \begin{enumerate}
-    \item Define the main research objective.
-    \item Describe any supporting objectives.
-    \item Explain how the results will be evaluated.
+    \item To \textbf{analyze} the synchronization vulnerabilities, computational overhead, and forward secrecy limitations of existing HOTP and TOTP symmetric limitations.
+    \item To \textbf{design} a stateless token transformation utilizing Edwards-curve Digital Signature Algorithm (specifically the Ed25519 primitive) that embeds cryptographically verifiable sequence indexes directly within the token payload.
+    \item To \textbf{implement} a decoupled software prototype consisting of an offline client-side ratchet generator and an offline server-side verification state machine utilizing High-Water Mark logic.
+    \item To \textbf{evaluate} the performance of the proposed model based on computational verification latency, token payload overhead and resistance to sequence skip-ahead brute-force vectors.
 \end{enumerate}
 
-\section{Scope and Structure}
+\section{Research Questions}
 
-Describe the scope of the work and provide a brief roadmap of the remaining chapters.
+\begin{enumerate}
+    \item Can an asymmetric mathematical model successfully verify an offline token's sequence position without forcing the server to execute an iterative linear search loop?
+    \item How can the client-side generator be structurally modeled s that generating a new code mathematically obliterates the cryptographic data required to reproduce past codes?
+    \item What is the optimal mathematical trade-off between the increased bit-length of an asymmetric token payload and the computational overhead of verifying a sequence index?
+\end{enumerate}
 
-\section{Key Assumptions}
+\section{Significance of the Study}
 
-Use this section to note assumptions, constraints, and any terminology that readers must know before moving forward.
+This study provides critcal innovations across multiple domains:
+
+\begin{itemize}
+    \item \textbf{Academic Community}: It enriches the literature on lightweight public-key cryptography by offering an alternative framework for non-interactive state verification and exploring the novel application of cryptographic ratchets in stateless authentication.
+    \item \textbf{Industry Practitioners}: It offers a practical solution for secure offline authentication in resource-constrained environments, such as IoT devices, where traditional symmetric methods are impractical or insecure.
+    \item \textbf{End Users}: It completely eliminated the user frustration associated with ``Incorrect Code'' synchronization errors, offering a highly resilient authentication experience that never requires administrative manual resynchronization.
+\end{itemize}
+
+\section{Scope of Study}
+
+The scope of this project is confined to the mathematical formulation, design and analysis of a stateless token sequence utlizing Elliptic Curve Cryptography (specifically Ed22519 primitive) to ensure compact digital signatures. The practical implementation will be strictly limited to a decoupled software simulation written in Python, to evaluate the core algorithmic logic and verification metrics. Physical hardware-level memory management and kernel-level storage deletion mechanics are outside the scope of this project; the client-side ratchet will be evaluated at the algorithmic logic layer.
+
+\section{Limitations of the Study}
+
+\begin{itemize}
+    \item \textbf{Irreversible State Loss}: Because the client-side generator utilizes a destructive mathematical ratchet to preserve forward secrecy, if a user accidentally triggers a new code but fails to trasmit it to the server, that specific sequence index is burned permanently, reducing the total available sequence pool.
+    \item \textbf{Storage and Deletion Integrity}: The security model operated on the absolute assumption that the underlying client operating system can execute atomic, non-volatile memory overwrites to completely eliminate past seed states, which can be limited by modern flash memory wear-leveling controllers.
+    \item \textbf{Payload Contraints}: Asymmetric digital signatures inherently generate longer output strings (hexadecimal blocks or complex tokens) compared to standard 6-digit symmetric codes, necessitating a high-density medium like a dynamic QR code for manual input translation.
+\end{itemize}
+
+
