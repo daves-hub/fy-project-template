@@ -2,15 +2,15 @@
 
 \section{Background}
 
-The rapid digitalization of critical services has mad user authentication the primary gatekeeper for securing sensitive digital assets. For decades, traditional authentication relied strictly on static knowledge-based methods, such as passwords and PINs. However, the exponential rise in spophisticated cyrber threats, including phishing, credential stuffing, and man-in-the-middle (MitM) attacks, has rendered static passwords entirely inadequate on their own. To address these vulnerabilities, Multi-Factor Authentication (MFA) was introduced to add an independent layer of verification, most commonly leveraging One-Time Passwords as a possession factor.
+The rapid digitalization of critical services has made user authentication the primary gatekeeper for securing sensitive digital assets. For decades, traditional authentication relied strictly on static knowledge-based methods, such as passwords and PINs. However, the exponential rise in sophisticated cyber threats, including phishing, credential stuffing, and man-in-the-middle (MitM) attacks, has rendered static passwords entirely inadequate on their own. To address these vulnerabilities, Multi-Factor Authentication (MFA) was introduced to add an independent layer of verification, most commonly leveraging One-Time Passwords as a possession factor.
 
-An \textbf{OTP} is a dynamically generated, crytographic string of characters that remain valid for only a single transaction or login session, effectively neutralizing replay attacks. \textbf{Offline OTP generation and verification} refers to the ability of the authenticator client (e.g a mobile device) and a verifying server to exectue this authentication lifecycle without requring an active network connectivity, cellular data or mutual communication at the moment of login. This architecture relies heavily on \textbf{Mathematical Modeling}, utilizing deterministic cryptographic sequences where both independent parties can verify identity by solving identical or mathematically linked equation.
+An \textbf{OTP} is a dynamically generated, cryptographic string of characters that remain valid for only a single transaction or login session, effectively neutralizing replay attacks. \textbf{Offline OTP generation and verification} refers to the ability of the authenticator client (e.g a mobile device) and a verifying server to execute this authentication lifecycle without requiring an active network connectivity, cellular data or mutual communication at the moment of login. This architecture relies heavily on \textbf{Mathematical Modeling}, utilizing deterministic cryptographic sequences where both independent parties can verify identity by solving identical or mathematically linked equations.
 
 Technologically, modern offline authentication is governed by internet standards established by the Internet Engineering Task Force (IETF), specifically the \textbf{Time-based One-Time Password (TOTP)} and \textbf{HMAC-based One-Time Password (HOTP)} algorithms. These standards define the generation and validation of OTPs based on time or counter values, ensuring that both the client and server can independently compute the same OTP without direct communication. Both of these industry standards are rooted in \text{Symmetric Key Cryptography}, requiring a shared secret seed to be permanently distributed and stored on both the client device and the server.
 
 Despite their widespread adoption, these symmetric, time-dependent models fall short in highly constrained environments, such as IoT devices, where computational resources are limited, and the risk of key compromise is high. In such scenarios, the reliance on a shared secret can introduce vulnerabilities, as the compromise of the secret on either side can lead to unauthorized access. Additionally, the time-based nature of TOTP can be problematic in environments where devices may not have synchronized clocks or may experience significant delays in communication.
 
-This study narrows down to the specific problem of auuthentication in completely disconnected, air-gapped, or clock-drift prone systems. By abandoning time-dependency and symmetric keys, this reesearch focuses on the design and analysi of a \textbf{Stateless Cryptographic Sequence Model}. Under this proposed paradigm, the offline client uses asymmetric digital signatures to generate an OTP that serves as an intrinsic, mathematical proof of it's own sequence index, allowing the server to perform non-interactive verification and secure state tracking without sharing a master secret.
+This study narrows down to the specific problem of authentication in completely disconnected, air-gapped, or clock-drift prone systems. By abandoning time-dependency and symmetric keys, this research focuses on the design and analysis of a \textbf{Stateless Cryptographic Sequence Model}. Under this proposed paradigm, the offline client uses asymmetric digital signatures to generate an OTP that serves as an intrinsic, mathematical proof of its own sequence index, allowing the server to perform non-interactive verification and secure state tracking without sharing a master secret.
 
 \section{Problem Statement}
 
@@ -18,16 +18,16 @@ Modern offline authentication standards are fundamentally limited by their relia
 
 Furthermore, traditional symmetric OTP generators behave as passive calculators. If an end-user's device is physically or digitally compromised, a malicious actor can extract the pre-shared seed or harvest a buffer of valid, pre-generated codes. THis occurs because existing systems lack an automatic, client-side mechanism to securely destroy past states upon the generation of a new code.
 
-To bridge these structural gaps, this project addresses the core challenge of executing non-interactive, out-of-order varification. There is a critical lack of a mathematical model \emph{\textbf{capable of allowing a completely offline server to securely validate an arbitrary ``future'' code}} (e.g., verifying index 50 when its record is at index 40) \emph{\textbf{without performing expensive linear loops or storing intermediate states}}. Consequently, this study designs a stateless model that leverages aysmmetric math to verify sequence indices instantly, enforces a strict ``High-Water Mark'' constraint to burn bypased states, and implements a client-side cryptographic ratchet to ensure absolute forward secrecy.
+To bridge these structural gaps, this project addresses the core challenge of executing non-interactive, out-of-order verification. There is a critical lack of a mathematical model \emph{\textbf{capable of allowing a completely offline server to securely validate an arbitrary ``future'' code}} (e.g., verifying index 50 when its record is at index 40) \emph{\textbf{without performing expensive linear loops or storing intermediate states}}. Consequently, this study designs a stateless model that leverages asymmetric math to verify sequence indices instantly, enforces a strict ``High-Water Mark'' constraint to burn bypassed states, and implements a client-side cryptographic ratchet to ensure absolute forward secrecy.
 
 
 \section{Aim of the Study}
 
-The aim of the study is to design and analyze a mathematical model for an asymmetric, stateless crytographic sequence to facilitate secure offline one-time password generation and verification without a shared secret key or clock frequency.
+The aim of the study is to design and analyze a mathematical model for an asymmetric, stateless cryptographic sequence to facilitate secure offline one-time password generation and verification without a shared secret key or clock frequency.
 
 \section{Objectives}
 
-To acheive the stated aim, the following objectives will be pursued:
+To achieve the stated aim, the following objectives will be pursued:
 
 \begin{enumerate}
     \item To \textbf{analyze} the synchronization vulnerabilities, computational overhead, and forward secrecy limitations of existing HOTP and TOTP symmetric limitations.
@@ -40,13 +40,13 @@ To acheive the stated aim, the following objectives will be pursued:
 
 \begin{enumerate}
     \item Can an asymmetric mathematical model successfully verify an offline token's sequence position without forcing the server to execute an iterative linear search loop?
-    \item How can the client-side generator be structurally modeled s that generating a new code mathematically obliterates the cryptographic data required to reproduce past codes?
+    \item How can the client-side generator be structurally modeled so that generating a new code mathematically obliterates the cryptographic data required to reproduce past codes?
     \item What is the optimal mathematical trade-off between the increased bit-length of an asymmetric token payload and the computational overhead of verifying a sequence index?
 \end{enumerate}
 
 \section{Significance of the Study}
 
-This study provides critcal innovations across multiple domains:
+This study provides critical innovations across multiple domains:
 
 \begin{itemize}
     \item \textbf{Academic Community}: It enriches the literature on lightweight public-key cryptography by offering an alternative framework for non-interactive state verification and exploring the novel application of cryptographic ratchets in stateless authentication.
@@ -56,14 +56,14 @@ This study provides critcal innovations across multiple domains:
 
 \section{Scope of Study}
 
-The scope of this project is confined to the mathematical formulation, design and analysis of a stateless token sequence utlizing Elliptic Curve Cryptography (specifically Ed22519 primitive) to ensure compact digital signatures. The practical implementation will be strictly limited to a decoupled software simulation written in Python, to evaluate the core algorithmic logic and verification metrics. Physical hardware-level memory management and kernel-level storage deletion mechanics are outside the scope of this project; the client-side ratchet will be evaluated at the algorithmic logic layer.
+The scope of this project is confined to the mathematical formulation, design and analysis of a stateless token sequence utilizing Elliptic Curve Cryptography (specifically Ed22519 primitive) to ensure compact digital signatures. The practical implementation will be strictly limited to a decoupled software simulation written in Python, to evaluate the core algorithmic logic and verification metrics. Physical hardware-level memory management and kernel-level storage deletion mechanics are outside the scope of this project; the client-side ratchet will be evaluated at the algorithmic logic layer.
 
 \section{Limitations of the Study}
 
 \begin{itemize}
-    \item \textbf{Irreversible State Loss}: Because the client-side generator utilizes a destructive mathematical ratchet to preserve forward secrecy, if a user accidentally triggers a new code but fails to trasmit it to the server, that specific sequence index is burned permanently, reducing the total available sequence pool.
-    \item \textbf{Storage and Deletion Integrity}: The security model operated on the absolute assumption that the underlying client operating system can execute atomic, non-volatile memory overwrites to completely eliminate past seed states, which can be limited by modern flash memory wear-leveling controllers.
-    \item \textbf{Payload Contraints}: Asymmetric digital signatures inherently generate longer output strings (hexadecimal blocks or complex tokens) compared to standard 6-digit symmetric codes, necessitating a high-density medium like a dynamic QR code for manual input translation.
+    \item \textbf{Irreversible State Loss}: Because the client-side generator utilizes a destructive mathematical ratchet to preserve forward secrecy, if a user accidentally triggers a new code but fails to transmit it to the server, that specific sequence index is burned permanently, reducing the total available sequence pool.
+    \item \textbf{Storage and Deletion Integrity}: The security model operates on the absolute assumption that the underlying client operating system can execute atomic, non-volatile memory overwrites to completely eliminate past seed states, which can be limited by modern flash memory wear-leveling controllers.
+    \item \textbf{Payload Constraints}: Asymmetric digital signatures inherently generate longer output strings (hexadecimal blocks or complex tokens) compared to standard 6-digit symmetric codes, necessitating a high-density medium like a dynamic QR code for manual input translation.
 \end{itemize}
 
 \section{Definition of Terms}
