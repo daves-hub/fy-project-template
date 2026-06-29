@@ -66,4 +66,22 @@ The scope of this project is confined to the mathematical formulation, design an
     \item \textbf{Payload Contraints}: Asymmetric digital signatures inherently generate longer output strings (hexadecimal blocks or complex tokens) compared to standard 6-digit symmetric codes, necessitating a high-density medium like a dynamic QR code for manual input translation.
 \end{itemize}
 
-
+\section{Definition of Terms}
+\begin{itemize}
+    \item \textbf{Asymmetric Cryptography}: A system that uses a mathematically linked key pair — a private key (kept secret) for signing or decryption, and a public key (widely distributed) for verification or encryption.
+    \item \textbf{Symmetric Key Cryptography}: A system where a single shared secret (seed) is used by both parties to generate and verify cryptographic tokens.
+    \item \textbf{One-Time Password (OTP)}: A value generated algorithmically that is valid for only a single authentication event or transaction and cannot be reused.
+    \item \textbf{Time-based One-Time Password (TOTP)}: An OTP derived from a shared secret and the current time; both client and server compute the code independently using a synchronized clock.
+    \item \textbf{HMAC-based One-Time Password (HOTP)}: An OTP derived from a shared secret and a monotonically increasing counter; verification requires the server to track or resynchronize the counter.
+    \item \textbf{Shared Secret / Seed}: A confidential value provisioned to both client and server in symmetric schemes; compromise of this value breaks the security of all derived OTPs.
+    \item \textbf{Stateless (Verifier)}: A verification approach that stores minimal information (for example, only a high-water mark) rather than full per-token state, enabling scalability and simpler storage models.
+    \item \textbf{Cryptographic Ratchet}: A one-way state update function applied by the client so that advancing to a new state makes prior states computationally unrecoverable, providing forward secrecy.
+    \item \textbf{Digital Signature}: A cryptographic primitive that binds a message to a signer's private key, allowing any holder of the corresponding public key to verify message authenticity and integrity.
+    \item \textbf{Ed25519}: A widely used, high-performance instance of the Edwards-curve Digital Signature Algorithm (EdDSA) built on Curve25519, offering fast signing and verification with strong security properties.
+    \item \textbf{Forward Secrecy}: The property that compromise of current keys or states does not enable an attacker to recover past keys, tokens, or session data.
+    \item \textbf{High-Water Mark}: The largest sequence index the verifier has accepted; the verifier rejects any token with an index less than or equal to this mark to prevent replay and reuse.
+    \item \textbf{One-Way Function}: A function that is easy to compute in the forward direction but infeasible to invert, used as the basis for ratchets and many cryptographic constructions.
+    \item \textbf{Replay Attack}: An attack where a valid authentication token is captured by an adversary and resent later to gain unauthorized access.
+    \item \textbf{Authenticator (Client)}: The device or software component that generates OTPs or signed tokens for user authentication (e.g., mobile app, hardware token).
+    \item \textbf{Non-interactive Verification}: A verification process where the server validates a presented token without needing additional communication with the client at the time of verification.
+\end{itemize}
