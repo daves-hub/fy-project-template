@@ -1,38 +1,258 @@
 \chapter{Literature Review}
 
-\section{How to Organize the Review}
-
-Group the literature by theme, method, chronology, or level of abstraction, depending on what best supports the argument of the thesis. Ensure that every claim regarding historical development or thematic shifts is anchored by a relevant citation (e.g., \cite{knuth1984, lamport1994}).
-
-\section{What to Include}
+\section{2.1 Introduction}
+This chapter presents a comprehensive review of the foundational concepts, theoretical frameworks, and extant academic literature pertinent to the design and analysis of offline One-Time Password (OTP) generation and verification systems. As digital authentication increasingly operates within zero-trust, air-gapped, and highly constrained environments, it is critical to evaluate the historical progression and current limitations of widely adopted cryptographic protocols. This chapter extensively covers the underlying cryptographic primitives, ranging from basic symmetric hashing to advanced asymmetric digital signatures, and systematically evaluates the architectural trade-offs of existing authentication mechanisms.  Reviewing previous work is a necessary endeavor to establish the current state-of-the-art in Multi-Factor Authentication (MFA) and to explicitly identify the inherent vulnerabilities present in synchronous, symmetric models. By thoroughly analyzing the academic discourse surrounding hardware clock drift, counter desynchronization, and symmetric key distribution flaws, this review mathematically and structurally justifies the necessity of transitioning toward a stateless, asymmetric sequence model. Furthermore, examining prior research highlights the precise gaps in non-interactive verification techniques that this project intends to resolve.  To ensure a logical progression of concepts, the chapter is organized into seven subsequent sections:
 
 \begin{itemize}
-    \item Foundational results that define the topic (e.g., see the seminal work by \cite{shannon1948}).
-    \item Recent papers, frameworks, or tools that motivate the project.
-    \item Gaps or limitations in current literature that the current work addresses.
+    \item Section 2.2 provides a conceptual review, defining the core terminology and functional mechanisms that underpin cryptographic authentication.
+    \item Section 2.3 details the theoretical framework, formally breaking down the mathematical theories, algorithms, and cryptographic ratchets driving this research.
+    \item Section 2.4 examines the architecture, advantages, and operational weaknesses of existing commercial and theoretical OTP systems.
+    \item Section 2.5 reviews related studies within the extant literature, analyzing the specific goals, methods, and limitations of contemporary academic papers.
+    \item Section 2.6 synthesizes these findings into a rigorous comparative analysis.
+    \item Section 2.7 distills this evaluation to formally declare the research gap.
+    \item Section 2.8 summarizes the chapter and provides a transition into the project's methodology.
 \end{itemize}
 
-\section{Comparative Summary}
+\section{Conceptual Review}
+To ensure a clear understanding of the proposed model and to establish a unified vocabulary for the subsequent analysis, this section defines the core functional concepts and architectural paradigms that underpin offline, stateless cryptographic authentication.
 
-Use this section for a short synthesis table or a narrative comparison of the main references. Remember to explicitly cite the authors in the first column of the summary table.
+\subsection{One-Time Passwords (OTP)}
+A One-Time Password (OTP) is an automatically generated, algorithmically derived value that remains valid for only a single authentication event or login transaction[cite: 1069]. Unlike static passwords, which retain their validity until manually changed, an OTP becomes entirely invalid after its first use. This dynamic property serves as a fundamental defense mechanism against credential harvesting and unauthorized access via intercepted tokens[cite: 142].
 
-\begin{table}[h!]
+\subsection{Offline Authentication}
+Offline authentication refers to the architectural capability of an authenticator (e.g., a user's mobile device) to produce a valid security token, and a verifying server to validate that token, without requiring any active internet, cellular, local network, or Bluetooth connection between the two entities at the moment of login[cite: 143]. This model assumes that all necessary cryptographic parameters are established during a one-time, initial registration phase, after which the two systems operate in complete isolation.
+
+\subsection{Non-Interactive Verification}
+Traditional authentication often relies on interactive challenge-response protocols, where a server must actively transmit a random challenge (nonce) to a client to be signed. Non-interactive verification, by contrast, is a process where the server can mathematically validate a presented token without needing any real-time communication or preliminary data exchange with the client. The token itself carries all the necessary cryptographic proof for the server to grant or deny access.
+
+\subsection{Stateless Verification}
+In authentication systems, a "stateless" verifier is one that validates dynamic tokens while storing only minimal boundary information, rather than maintaining a full, active database of previously generated tokens, active sessions, or synchronized time windows[cite: 1076]. This approach dramatically reduces the storage overhead and computational complexity on the server side, allowing it to scale securely in constrained or air-gapped environments.
+
+\subsection{High-Water Mark Logic}
+The High-Water Mark is a strict monotonic state-tracking concept utilized by a stateless verifier. It represents the largest sequence index (the highest positional number) that the verifier has successfully accepted from a specific user[cite: 1081]. As a core security rule, the verifier automatically rejects any incoming token bearing an index less than or equal to this established mark, ensuring the sequence only ever moves forward[cite: 1082].
+
+\subsection{Forward Secrecy and State Mutation}
+Forward secrecy is a highly advanced cryptographic property ensuring that the compromise of current security keys, device states, or tokens does not enable an adversary to retrospectively recover past keys or previously authenticated session data[cite: 1080]. In this study, forward secrecy is achieved via state mutation—a process where the internal mathematical seed of the authenticator changes every time a function is executed, immediately followed by the atomic deletion of the previous state data[cite: 363].
+
+\subsection{Replay Attacks}
+A replay attack is a network security vulnerability where a valid data transmission—specifically an authentication token—is maliciously intercepted or captured by an adversary and subsequently resent to the verifier at a later time to gain unauthorized access[cite: 1084]. Robust offline OTP systems utilize sequence indices and High-Water Mark boundaries to mathematically neutralize this threat, ensuring that intercepted tokens are instantly recognized as stale and discarded.
+\section{Theoretical Framework}
+The architectural design of a stateless, offline authentication model relies on several advanced cryptographic primitives. To eliminate the necessity of a shared symmetric secret and active clock synchronization, this study synthesizes concepts from public-key cryptography, elliptic curve mathematics, and state-mutating forward secrecy.
+
+\subsection{Cryptographic Hash Functions and One-Way Properties}
+
+Cryptographic hash functions are fundamental building blocks in modern cryptography and are widely employed in applications such as digital signatures, password protection, data integrity verification, and authentication protocols. A cryptographic hash function is a deterministic algorithm that transforms an input of arbitrary length into a fixed-length output, commonly referred to as the \emph{hash value}, \emph{digest}, or \emph{fingerprint}. Formally, a hash function \(H\) maps an input message \(x\) to a fixed-length digest \(h\) as follows:
+
+\begin{equation}\label{eq:hash}
+H(x)=h.
+\end{equation}
+
+An essential characteristic of cryptographic hash functions is that they are computationally efficient to evaluate while exhibiting strong one-way properties. That is, computing the hash of a message is straightforward, whereas recovering the original message from its hash is computationally infeasible. This asymmetry makes hash functions particularly suitable for authentication systems, where sensitive information should never be recoverable from publicly observable values.
+
+To provide adequate security, a cryptographic hash function such as SHA-256, standardized by the National Institute of Standards and Technology (NIST) \citeyearpar{nist_fips_180_4}, must satisfy three fundamental security properties:
+
+\begin{itemize}
+    \item \textbf{Pre-image resistance:} Given a hash value \(h\), it is computationally infeasible to determine any input \(x\) such that \(H(x)=h\). This property prevents an attacker from reconstructing the original input from its hash.
+
+    \item \textbf{Second pre-image resistance:} Given a specific input \(x_1\), it is computationally infeasible to find another input \(x_2 \neq x_1\) for which \(H(x_1)=H(x_2)\). This property prevents an adversary from substituting one valid message with another that produces the same hash.
+
+    \item \textbf{Collision resistance:} It is computationally infeasible to find any two distinct inputs \(x_1\) and \(x_2\) such that \(H(x_1)=H(x_2)\). Collision resistance ensures that different inputs almost certainly produce different hash values, thereby preserving the uniqueness and integrity of hashed data.
+\end{itemize}
+
+These one-way properties make cryptographic hash functions particularly valuable for constructing secure state-transition mechanisms. In authentication systems, hash functions can be used to derive successive internal states such that each new state depends on its predecessor while making it computationally infeasible to recover any previous state from the current one. Consequently, they provide a natural foundation for state evolution in authentication protocols, including the ratcheting mechanism considered in this study.
+
+\subsection{Public-Key Cryptography (PKC) and Trapdoor Functions}
+
+Public-key cryptography (PKC), first introduced by Diffie and Hellman \citeyearpar{diffie1976new}, was developed to overcome one of the major limitations of symmetric-key cryptography: secure key distribution. In symmetric authentication schemes such as TOTP and HOTP, both the client and the server must possess the same secret key before authentication can take place. Consequently, the security of the entire system depends on the confidentiality of this shared secret. If the secret key is exposed or intercepted during distribution or storage, an attacker can generate valid authentication codes and impersonate the legitimate user.
+
+Unlike symmetric cryptography, PKC employs two mathematically related but distinct keys: a private key \(sk\), which is kept secret by its owner, and a public key \(pk\), which can be freely distributed without compromising security. The private key is used to perform cryptographic operations such as generating digital signatures, while the public key is used to verify those operations. Since the verifier requires only the public key, there is no need for both parties to share or maintain the same secret, thereby significantly simplifying key management and reducing the risks associated with secret-key distribution.
+
+The security of public-key cryptography is based on the concept of \emph{trapdoor functions}. A trapdoor function is a mathematical function that is computationally easy to evaluate in the forward direction but computationally infeasible to invert without possessing certain secret information known as the \emph{trapdoor}. This asymmetric computational property allows one key to be made public while ensuring that only the holder of the corresponding private key can perform certain privileged operations.
+
+In digital signature schemes, the private key is used to generate a signature over a message, such as a sequence index, counter value, or authentication payload. Anyone possessing the corresponding public key can efficiently verify that the signature was produced by the holder of the private key and that the signed message has not been modified. However, because of the underlying trapdoor function, it is computationally infeasible for an adversary to forge a valid signature or recover the private key from the public key.
+
+\subsection{Elliptic Curve Cryptography (ECC) and Payload Constraints}
+
+Although public-key cryptography eliminates the need for shared secret keys, the choice of the underlying public-key algorithm significantly affects the efficiency of an authentication system. Traditional public-key schemes such as RSA achieve strong security only with relatively large key sizes, typically ranging from 2048 to 3072 bits. Consequently, RSA-based digital signatures are comparatively large, increasing the size of authentication tokens and the computational resources required for signature generation and verification. For offline authentication systems, where authentication payloads should remain compact for efficient storage, transmission, and user interaction, these large signatures present a practical limitation.
+
+Elliptic Curve Cryptography (ECC), independently proposed by Koblitz \citeyearpar{koblitz1987elliptic} and Miller \citeyearpar{miller1985use}, addresses this challenge by providing equivalent levels of security using substantially smaller keys. The security of ECC is founded on the mathematical structure of elliptic curves defined over finite fields and on the computational hardness of the \emph{Elliptic Curve Discrete Logarithm Problem} (ECDLP). Let \(E\) denote an elliptic curve over a finite field, \(P\) a publicly known base point on the curve, and \(d\) a randomly selected private key. The corresponding public key \(Q\) is computed as
+
+\begin{equation}\label{eq:ec}
+Q = dP,
+\end{equation}
+
+where scalar multiplication denotes repeated elliptic-curve point addition. While computing \(Q\) from \(d\) and \(P\) is computationally efficient, determining the private key \(d\) given only \(P\) and \(Q\) is considered computationally infeasible for appropriately chosen curves and parameter sizes. This one-way property forms the basis of ECC's security.
+
+Modern elliptic-curve signature schemes, such as Ed25519 (an implementation of the Edwards-curve Digital Signature Algorithm, EdDSA), achieve security comparable to RSA while using 256-bit keys and significantly shorter signatures. The resulting reduction in key and signature sizes lowers communication overhead, decreases computational cost, and produces more compact authentication payloads. These characteristics make ECC particularly well suited for offline one-time password systems, where minimizing token size without compromising security is an important design objective.
+
+\subsection{Elliptic Curve Digital Signature Algorithm (EdDSA)}
+
+Digital signatures provide a mechanism for verifying the authenticity and integrity of digital information. Unlike message authentication codes (MACs), which require both communicating parties to possess a shared secret key, digital signature schemes rely on public-key cryptography. A signer generates a signature using a private key, while any party possessing the corresponding public key can verify the authenticity of the signed message without gaining the ability to generate valid signatures. Consequently, digital signatures provide authentication, integrity, and non-repudiation while eliminating the need for shared secret keys.
+
+Among modern digital signature schemes, the Edwards-curve Digital Signature Algorithm (EdDSA) \citep{bernstein2012high} has gained widespread adoption because of its high performance, deterministic signature generation, and strong security guarantees. The most widely deployed variant, Ed25519, is implemented over Curve25519 and derives its security from the computational hardness of the Elliptic Curve Discrete Logarithm Problem (ECDLP).
+
+Given a private signing key \(sk\), a public verification key \(pk\), and a message \(m\), the signing algorithm produces a digital signature \(\sigma\),
+
+\begin{equation}
+\sigma = \mathrm{Sign}(sk, m),
+\end{equation}
+
+which is transmitted together with the message. The verifier then evaluates
+
+\begin{equation}
+\mathrm{Verify}(pk, m, \sigma),
+\end{equation}
+
+which returns \emph{true} if and only if the signature was generated by the holder of the corresponding private key and the message has not been altered. Any modification to the message or signature causes verification to fail.
+
+Unlike several earlier signature algorithms that depend on randomly generated nonces during signing, EdDSA employs deterministic signature generation, where the nonce is derived from the private key and the message itself. This design eliminates vulnerabilities arising from poor random number generation while producing signatures that are both efficient and resistant to common implementation attacks.
+
+The computational efficiency and compact signature size of Ed25519 make it particularly suitable for resource-constrained authentication systems and offline protocols. In the authentication model proposed in this study, digital signatures generated using EdDSA provide cryptographic proof that an authentication token was produced by a legitimate authenticator while enabling verification using only the corresponding public key. This approach removes the requirement for shared secret keys and supports the design of compact, secure, and replay-resistant offline one-time authentication tokens.
+
+\subsection{Cryptographic Ratchets and Forward-Secure State Evolution}
+
+A cryptographic ratchet is a state-evolution mechanism that updates cryptographic state in a forward-only manner. The concept gained prominence through secure messaging protocols such as the Signal Protocol \citep{perrin2016double}, where ratchets are employed to ensure that compromise of the current cryptographic state does not reveal previous states. By continuously advancing the internal state using one-way cryptographic operations, ratchets provide a practical means of limiting the impact of state compromise and improving the long-term security of a system.
+
+In authentication protocols, a ratchet can be used to derive successive authentication states such that each new state depends solely on its predecessor. Let \(S_n\) denote the internal cryptographic state at sequence index \(n\). The state is advanced by applying a cryptographic key derivation function (KDF) or a secure one-way hash function,
+
+\begin{equation}\label{eq:ratchet}
+S_{n+1} = \mathrm{KDF}(S_n).
+\end{equation}
+
+Because the KDF is assumed to possess one-way properties, computing \(S_{n+1}\) from \(S_n\) is computationally efficient, whereas recovering \(S_n\) from \(S_{n+1}\) is computationally infeasible. Consequently, each state can be used as the basis for generating a unique authentication token while preventing reconstruction of previously used states.
+
+To preserve these security guarantees, the client must atomically replace \(S_n\) with \(S_{n+1}\) in persistent storage immediately after state advancement. Once the previous state has been securely erased, an adversary who subsequently compromises the authenticator cannot recover earlier states or regenerate previously issued authentication tokens. This property provides forward-secure state evolution and significantly reduces the feasibility of replay attacks based on recovered device state.
+
+Hash-based ratchets therefore provide a lightweight and efficient mechanism for constructing authentication protocols that require sequential state progression while maintaining strong resistance against state compromise and retrospective attacks.
+
+\subsection{Security Properties and Threat Model of Authentication Protocols}
+
+The primary objective of an authentication protocol is to verify the identity of a legitimate entity while preventing unauthorized access. To achieve this objective, authentication mechanisms must be designed to withstand a variety of attacks while satisfying well-defined security properties \citep{stallings2017cryptography}. These properties provide a framework for evaluating both existing authentication schemes and the proposed model presented in this study.
+
+A fundamental requirement is \emph{authenticity}, which ensures that only an entity possessing the appropriate cryptographic credentials can successfully generate valid authentication tokens. Closely related is \emph{integrity}, which guarantees that authentication data cannot be modified without detection during transmission.
+
+Authentication protocols must also provide \emph{freshness}, ensuring that each authentication token is valid only for its intended authentication event. Freshness prevents an adversary from successfully reusing previously observed authentication tokens. This requirement naturally leads to \emph{replay resistance}, whereby the verifier rejects any authentication attempt that reuses an earlier valid token.
+
+Another essential security property is \emph{unforgeability}. In public-key authentication systems, this property requires that an adversary cannot feasibly generate a valid authentication token or digital signature without possession of the corresponding private key. The computational hardness assumptions underlying modern digital signature algorithms provide this guarantee.
+
+Practical authentication systems must also consider the consequences of device or server compromise. A secure protocol should minimize the impact of such compromise by ensuring that exposure of the verifier's stored information does not enable an adversary to generate future authentication tokens. Furthermore, mechanisms such as cryptographic ratchets can provide forward-secure state evolution, limiting the ability of an attacker who compromises the client device to reconstruct previously generated authentication states.
+
+Finally, authentication protocols must maintain consistency between communicating parties while preventing synchronization failures from degrading security. Stateful authentication mechanisms therefore require carefully designed state-management strategies to ensure that legitimate authentication attempts succeed while preventing replay and state rollback attacks.
+
+The authentication model proposed in this study is evaluated against these security requirements, with particular emphasis on authenticity, unforgeability, freshness, replay resistance, and forward-secure state evolution.
+
+\section{Review of Existing OTP Systems}
+While the theoretical primitives outlined in Section 2.1 provide the foundation for cryptographic security, their practical application varies significantly across different authentication architectures. This section reviews the operational mechanics, structural advantages, inherent weaknesses, and offline capabilities of widely deployed OTP systems, establishing the technical context and identifying the vulnerabilities that necessitate the proposed stateless sequence model.
+
+\subsection{Lamport's One-Time Password Scheme}
+\textbf{How it works:} Introduced in 1981, Lamport's scheme utilizes a cryptographic hash chain to generate a finite sequence of one-time passwords. The system starts with a secret seed $x$ and applies a one-way hash function $H$ recursively $N$ times to produce $x_N = H^N(x)$. The server stores $x_N$, and the client authenticates using the sequence in reverse order (e.g., $x_{N-1}$, then $x_{N-2}$). The server verifies the token by hashing the client's input once; if $H(x_{N-1}) = x_N$, authentication succeeds.
+
+\textbf{Advantages:} It fundamentally prevents replay attacks and operates without requiring both parties to securely store a shared symmetric secret after the initial setup. 
+
+\textbf{Weaknesses \& Security:} Its primary limitation is sequence exhaustion. Because the chain is finite, the system requires a complete re-registration once $N$ tokens are consumed. Furthermore, if a user skips multiple logins, the verifier incurs a linear $O(n)$ computational cost to execute multiple hashes to "catch up" to the client's position. 
+
+\textbf{Offline Capability:} The scheme is fully capable of offline generation and verification, as it relies purely on state-tracking rather than real-time synchronization.
+
+\subsection{HMAC-Based One-Time Password (HOTP)}
+\textbf{How it works:} Standardized in RFC 4226, HOTP relies on an incrementing event counter $C$ and a symmetric secret key $K$. The client generates the token by computing $HMAC(K, C)$ and applying dynamic truncation to extract a human-readable 6-to-8 digit code. The server, holding the identical key and expected counter value, performs the same computation to verify the token.
+
+\textbf{Advantages:} HOTP completely eliminates the need for hardware clocks or time synchronization, making it highly reliable in static environments.
+
+\textbf{Weaknesses \& Security:} Security relies entirely on the secrecy of the shared symmetric key; if the server's database is breached, all client tokens are compromised. Its major operational weakness is counter desynchronization (the "click-ahead" vulnerability). If a user generates multiple codes without verifying them, the client's counter advances beyond the server's predefined look-ahead window, resulting in a permanent lockout.
+
+\textbf{Offline Capability:} HOTP operates strictly offline for both generation and verification.
+
+\subsection{Time-Based One-Time Password (TOTP)}
+\textbf{How it works:} Standardized in RFC 6238, TOTP is an extension of HOTP that replaces the event counter with a time-step variable $T$. The moving factor is calculated as $T = \lfloor (t - T_0) / X \rfloor$, where $t$ is the current Unix time, $T_0$ is the epoch start, and $X$ is the time-step duration (typically 30 seconds).
+
+\textbf{Advantages:} Because the moving factor is universally derived from time, tokens naturally expire, offering robust protection against delayed replay attacks.
+
+\textbf{Weaknesses \& Security:} Like HOTP, it suffers from the symmetric key distribution vulnerability and lacks forward secrecy. Its most critical flaw is hardware clock drift. If the device's internal quartz oscillator drifts due to temperature changes or battery depletion, the client and server calculate different time windows, leading to authentication failure.
+
+\textbf{Offline Capability:} While TOTP is offline-capable, its long-term reliability in air-gapped environments is fragile due to the eventual necessity of Network Time Protocol (NTP) synchronization to correct clock drift.
+
+\subsection{Software-Based Authenticator Applications}
+To implement TOTP and HOTP standards, the industry heavily relies on smartphone applications. Two of the most ubiquitous are Google Authenticator and Microsoft Authenticator.
+
+\subsubsection{Google Authenticator}
+\textbf{How it works:} Google Authenticator serves as a local TOTP generator. During setup, a QR code transfers the symmetric secret to the application's local SQLite database. The app then generates 6-digit codes every 30 seconds based on the device's system clock.
+
+\textbf{Advantages:} It is free, ubiquitous, and easily deployable via standard QR code scanning.
+
+\textbf{Weaknesses \& Security:} The primary security flaw lies in its storage architecture. The symmetric seeds are stored locally in the device's flash memory. If the device is rooted or compromised by malware, an attacker can extract the seeds and clone the generator. It offers no internal state mutation or forward secrecy.
+
+\textbf{Offline Capability:} Fully offline generation, subject to the clock-drift limitations of TOTP.
+
+\subsubsection{Microsoft Authenticator}
+\textbf{How it works:} Microsoft Authenticator functions similarly to Google Authenticator for offline TOTP codes but heavily integrates cloud-backed, online push notifications (where the server prompts the user to tap "Approve").
+
+\textbf{Advantages:} It provides a seamless user experience (UX) and mitigates phishing by utilizing number-matching during online push verifications.
+
+\textbf{Weaknesses \& Security:} While highly secure, its advanced features strictly require an active internet connection. Its fallback offline mode is identical to standard TOTP, inheriting all the associated symmetric and time-dependent vulnerabilities.
+
+\textbf{Offline Capability:} Hybrid. Push notifications require an active network, while the fallback TOTP generation is offline.
+
+\subsection{Hardware-Based OTP Tokens}
+Before smartphones, hardware tokens were the standard for enterprise authentication.
+
+\subsubsection{RSA SecurID \& Generic Hardware Tokens}
+\textbf{How it works:} Devices like the RSA SecurID are dedicated, tamper-resistant physical fobs containing a sealed microprocessor, a built-in LCD screen, a quartz clock, and a factory-injected symmetric seed. They generate time-based codes typically every 60 seconds.
+
+\textbf{Advantages:} They offer excellent physical security and total isolation from network-based malware, as the generator is completely air-gapped from the user's primary workstation.
+
+\textbf{Weaknesses \& Security:} They are plagued by battery depletion limits (usually lasting 3 to 5 years before requiring physical replacement) and physical clock drift. From a security standpoint, they present a massive central point of failure: if the manufacturer's central seed database is compromised (as occurred in the 2011 RSA breach), all distributed hardware tokens become mathematically predictable.
+
+\textbf{Offline Capability:} Fully offline, but totally reliant on an isolated, non-updatable internal clock.
+
+\subsection{Out-of-Band Methods (SMS and Email OTP)}
+\textbf{How it works:} Unlike locally generated codes, SMS and Email OTPs are generated on the server side. The verifier creates a random string and transmits it to the user's registered phone number via the SS7 telecom network or to their email via SMTP. The user then reads the code and inputs it into the login portal.
+
+\textbf{Advantages:} Zero client-side setup is required. The user does not need to install an authenticator app or safeguard a cryptographic seed.
+
+\textbf{Weaknesses \& Security:} These are widely considered the least secure forms of authentication. SMS is highly vulnerable to SIM-swapping attacks, SS7 network interception, and social engineering. Email OTPs are vulnerable to plaintext interception and compromised email accounts.
+
+\textbf{Offline Capability:} \textbf{None.} These methods strictly require active cellular towers or internet routing to function. They are fundamentally incompatible with offline, zero-trust environments.
+
+\section{Review of Related Studies (Extant Literature)}
+This section reviews recent academic literature concerning cryptographic authentication, focusing specifically on the limitations of state synchronization, forward secrecy, and asymmetric payloads in constrained environments.
+
+\subsection{Symmetric Authentication and Desynchronization Challenges}
+Ravanbakhsh and Rastegari \citeyearpar{ravanbakhsh2021improved} proposed a protocol utilizing synchronized counters and symmetric hash chains to establish offline trust between remote devices without relying on hardware clocks. While the protocol successfully reduced computational overhead on edge devices and maintained resistance against basic eavesdropping and replay attacks, it suffers from the classic look-ahead window limitation inherent to strict counter-based systems. If the client generates too many tokens while disconnected, the verifier rejects the sequence, causing a permanent lockout that requires active network resynchronization. This study explicitly highlights the necessity for the direct-access, stateless High-Water Mark approach proposed in this project, which mathematically allows a verifier to skip unused codes without breaking the synchronization loop.
+
+\subsection{Forward Secrecy and Cryptographic Ratchets}
+Cohn-Gordon et al. \citeyearpar{cohn2020formal} conducted a formal mathematical analysis of the Double Ratchet Algorithm, tracking how asymmetric key exchanges combined with symmetric one-way state mutations protect past and future sessions. The authors mathematically proved that the ratcheting mechanism guarantees absolute forward secrecy; even if a device's current state is fully compromised by an adversary, past states remain cryptographically unrecoverable. However, the architecture strictly requires an initial interactive key agreement phase (such as X3DH) and an active online server to manage pre-keys, meaning it cannot be seamlessly mapped to a purely non-interactive, air-gapped authentication token. This paper establishes the rigorous mathematical foundation for the client-side mutating state (the ratchet) used in this thesis, but explicitly highlights the research gap in adapting ratchets into completely non-interactive, offline verifiers.
+
+\subsection{Asymmetric Cryptography in Constrained Environments}
+Kumari et al. \citeyearpar{kumari2018secure} implemented an authentication scheme using Elliptic Curve Cryptography (ECC) and smart cards to verify user identities asymmetrically. The scheme successfully demonstrated that ECC provides maximum security with extremely compact payloads, making it computationally viable for lightweight, constrained edge devices compared to traditional RSA. The major weakness of the system is that its architecture mandates an active, interactive challenge-response communication phase between the client and server at the exact time of login to prevent replay attacks. This study validates the use of ECC for generating the compact token payloads that this project leverages (via Ed25519). However, it proves that asymmetric math alone does not solve the offline replay problem unless it is paired with a mathematically verifiable sequence index.
+
+\subsection{Secure User Authentication and State Management}
+Wazid et al. \citeyearpar{wazid2018design} utilized a lightweight symmetric hashing model combined with biometric inputs to authenticate users locally before granting network access. The protocol achieved exceptionally low verification latency and high resistance to external network-based spoofing attacks. However, because the system relies on static symmetric parameters and lacks an internal state-destruction mechanism, it provides zero forward secrecy against physical device capture. If an adversary physically extracts the static seed from the device's memory, all authentication guarantees are instantly voided. This emphasizes the critical flaw in treating offline authenticators as passive calculators and mathematically justifies this project's shift from static symmetric seeds to a dynamically evolving asymmetric ratchet.
+
+\section{Comparative Analysis}
+The table below synthesizes the related studies against the specific parameters necessary for a secure, air-gapped authentication lifecycle, clearly demonstrating the functional gaps in current literature.
+
+\begin{table}[htbp]
 \centering
-\caption{Template for comparing related work}
-\label{tab:related-work-template}
-% 'X' columns will automatically calculate width and wrap text. 
-% 'l' keeps the reference column tight to its content.
-\begin{tabularx}{\textwidth}{lXX}
+\caption{Comparative Analysis of Extant Literature}
+\label{tab:extant_literature}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}p{3.2cm}*{6}{>{\raggedright\arraybackslash}X}@{}}
 \toprule
-Reference & Main Idea & Relevance \\
-\midrule
-Knuth \cite{knuth1984}   & Fundamental literate programming  & Establishes documentation baseline \\
-Lamport \cite{lamport1994} & Document preparation systems     & Contextualizes modern typesetting \\
-Shannon \cite{shannon1948} & Mathematical theory of communication & Foundation for information metrics \\
-\bottomrule
-\end{tabularx}
+\textbf{Study} & \textbf{Auth Method} & \textbf{Offline Verify} & \textbf{Uses Time} & \textbf{Uses Counter / State} & \textbf{Security Features} & \textbf{Primary Limitation} \\ \midrule
+Ravanbakhsh \& Rastegari \citeyearpar{ravanbakhsh2021improved} & Symmetric Hash Chains & Yes & No & Yes (Strict Counter) & Lightweight Overhead & Vulnerable to look-ahead desync. \\
+Cohn-Gordon et al. \citeyearpar{cohn2020formal} & Asymmetric Ratchet & No & No & Yes (Mutating State) & Forward Secrecy & Requires active key exchange \\
+Kumari et al. \citeyearpar{kumari2018secure} & ECC (Asymmetric) & No & Yes & No & Eliminates Shared Secrets & Mandates online challenge-response \\
+Wazid et al. \citeyearpar{wazid2018design} & Symmetric Hash \& Bio & Yes & Yes & No & High local resistance & Lacks forward secrecy vs physical capture \\
+Proposed Model & ECC Ratchet Sequence & Yes & No & Yes (Stateless Index) & Forward Secrecy \& Asym. & Payload string length \\ \bottomrule
+\end{tabularx}%
 \end{table}
 
-\section{Summary}
+\section{Research Gap}
+A critical review of the extant literature reveals that existing OTP schemes and authentication protocols fundamentally require either synchronized internal clocks (TOTP), persistent rigid counters that break upon desynchronization (HOTP), active online verification phases \cite{cohn2020formal, kumari2018secure}, or trusted static symmetric seeds \cite{wazid2018design}. While studies have individually addressed forward secrecy via state ratcheting or symmetric offline generation via hash chains, there is a distinct absence of a mathematically grounded, purely non-interactive authentication model that unifies these properties. 
 
-Conclude the chapter with a synthesis of the main patterns, disagreements, and open questions identified in the literature, explicitly reiterating how these gaps justify the scope of this project.
+Specifically, few studies propose a system capable of allowing an offline verifier to authenticate out-of-order sequence indices non-interactively, without requiring a shared master secret, active network challenge-responses, or computationally expensive linear searches. This study directly addresses that gap by designing and analyzing a novel mathematical model that fuses Elliptic Curve Cryptography (ECC) asymmetric signatures with a stateless High-Water Mark verifier, ensuring secure, forward-secret, and synchronization-independent offline OTP generation and verification.
+
+\section{2.8 Summary}
+This chapter reviewed the foundational concepts and theoretical frameworks necessary for designing an asymmetric stateless authentication sequence. It explored the mathematical properties of one-way hash functions, public-key cryptography, and Elliptic Curve Digital Signatures (Ed25519). A review of existing OTP architectures exposed the operational fragilities of symmetric time-based and counter-based models in air-gapped environments. Furthermore, an analysis of related academic studies highlighted the ongoing trade-offs between forward secrecy, interactive key exchanges, and state desynchronization. The comparative analysis synthesized these findings, formally identifying the research gap: the lack of a non-interactive, asymmetric offline verification model that maintains client-side forward secrecy without a shared secret. Having theoretically justified the necessity of this model, Chapter 3 will detail the specific methodology, algorithmic design, and architectural logic required to implement and evaluate the proposed system.
